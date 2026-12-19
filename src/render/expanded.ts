@@ -121,8 +121,9 @@ export function expandedLines(f: Frame): string[] {
 
     index += sequence.length - 1;
     sequence.forEach((member) => seen.add(member));
-    // Memory only widens this row's labels when its own bar is on a separate row.
-    const groupAlign = memoryVisible && !sequence.includes('memory') ? separateAlign : {};
+    // Bars align when they lead their row or sit on a separate one; padding a bar that
+    // follows other segments on the row does nothing.
+    const groupAlign = memoryVisible && (sequence[0] === 'memory' || !sequence.includes('memory')) ? separateAlign : {};
     const entries = sequence
       .map((member) => ({ element: member, line: elementLine(f, member, groupAlign) }))
       .filter((entry): entry is { element: HudElement; line: string } => !!entry.line);
