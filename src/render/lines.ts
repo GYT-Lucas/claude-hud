@@ -2,7 +2,7 @@ import { formatBytes } from '../memory.ts';
 import { t } from '../i18n/index.ts';
 import { displayLabel } from '../utils/sanitize.ts';
 import type { Frame } from './frame.ts';
-import { critical, dim, getContextColor, getQuotaColor, label, quotaBar, RESET, warning } from './colors.ts';
+import { cacheHitRateLabel, critical, dim, environmentLabel, getContextColor, getQuotaColor, label, quotaBar, RESET, timeLabel, warning } from './colors.ts';
 import { outputStyle } from './derive.ts';
 import { barLabel, type LabelAlign } from './labels.ts';
 import { addedDirs, configCountParts } from './parts.ts';
@@ -27,7 +27,7 @@ export function environmentLine(f: Frame): string | null {
   const parts = configCountParts(f, errors ? ` ${errors}` : '');
   const countedMcp = parts.length > 0 && f.mcpCount > 0;
   const style = display?.showOutputStyle === true ? outputStyle(f) : undefined;
-  if (style) parts.push(label(`style: ${style}`, f.config?.colors));
+  if (style) parts.push(environmentLabel(`style: ${style}`, f.config?.colors));
   if (errors && !countedMcp) parts.push(errors);
   return parts.length > 0 ? parts.join(' | ') : null;
 }
@@ -61,7 +61,7 @@ export function promptCacheLine(f: Frame): string | null {
 export function cacheHitRateLine(f: Frame): string | null {
   const ratio = f.stdin.prompt_cache?.hit_ratio;
   if (f.config?.display?.showCacheHitRate !== true || typeof ratio !== 'number' || !Number.isFinite(ratio)) return null;
-  return `${label(t('label.cacheHitRate'), f.config?.colors)} ${Math.min(100, Math.max(0, ratio * 100)).toFixed(1)}%`;
+  return cacheHitRateLabel(`${t('label.cacheHitRate')} ${Math.min(100, Math.max(0, ratio * 100)).toFixed(1)}%`, f.config?.colors);
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -74,11 +74,11 @@ export function sessionTimeLine(f: Frame): string | null {
   const start = f.transcript.sessionStart;
   if (display?.showSessionStartDate === true && start) {
     const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())} ${pad(start.getHours())}:${pad(start.getMinutes())}`;
-    parts.push(`${label(`${t('label.sessionStarted')}:`, colors)} ${date}`);
+    parts.push(timeLabel(`${t('label.sessionStarted')}: ${date}`, colors));
   }
   const lastReply = f.transcript.lastAssistantResponseAt;
   if (display?.showLastResponseAt === true && lastReply) {
-    parts.push(`${label(`${t('label.lastReply')}:`, colors)} ${formatAgo(f.now - lastReply.getTime())}`);
+    parts.push(timeLabel(`${t('label.lastReply')}: ${formatAgo(f.now - lastReply.getTime())}`, colors));
   }
   return parts.length > 0 ? parts.join(` ${label('│', colors)} `) : null;
 }

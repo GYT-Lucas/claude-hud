@@ -102,6 +102,12 @@ export interface HudColorOverrides {
   git: HudColorValue;
   gitBranch: HudColorValue;
   label: HudColorValue;
+  cost: HudColorValue;
+  speed: HudColorValue;
+  tokens: HudColorValue;
+  cacheHitRate: HudColorValue;
+  time: HudColorValue;
+  environment: HudColorValue;
   custom: HudColorValue;
   barFilled: string;
   barEmpty: string;
@@ -357,6 +363,12 @@ export const DEFAULT_CONFIG: HudConfig = {
     git: 'magenta',
     gitBranch: 'cyan',
     label: 'dim',
+    cost: 'dim',
+    speed: 'dim',
+    tokens: 'dim',
+    cacheHitRate: 'dim',
+    time: 'dim',
+    environment: 'dim',
     custom: 208,
     barFilled: '█',
     barEmpty: '░',

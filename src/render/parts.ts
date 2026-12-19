@@ -13,7 +13,7 @@ import { displayLabel, sanitizeDisplayText } from '../utils/sanitize.ts';
 import { truncateString } from '../utils/truncate.ts';
 import type { SessionTokenUsage } from '../types.ts';
 import type { Frame, Layout } from './frame.ts';
-import { custom, dim, label, model as modelColor, project as projectColor } from './colors.ts';
+import { costLabel, custom, dim, label, model as modelColor, project as projectColor, speedLabel, tokensLabel } from './colors.ts';
 import { claudeCodeVersion, effort, sessionCostUsd, sessionDuration, sessionName } from './derive.ts';
 import { vcsPart } from './vcs.ts';
 
@@ -179,12 +179,13 @@ export function costPart(f: Frame): string | null {
     display?.showDailyCost === true && f.costTotals ? `${t('label.today')} ${formatUsd(f.costTotals.todayUsd)}` : null,
     display?.showWeeklyCost === true && f.costTotals?.weekUsd != null ? `${t('label.week')} ${formatUsd(f.costTotals.weekUsd)}` : null,
   ].filter(Boolean);
-  return labeled(f, parts.join(' | '));
+  const text = parts.join(' | ');
+  return text ? costLabel(text, f.config?.colors) : null;
 }
 
 export function speedPart(f: Frame): string | null {
   if (!f.config?.display?.showSpeed || f.outputSpeed === null) return null;
-  return labeled(f, `${t('format.out')}: ${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`);
+  return speedLabel(`${t('format.out')}: ${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors);
 }
 
 /** `avg: 42.1 tok/s`: session output over total API time, so idle gaps don't dilute it. */
@@ -193,7 +194,7 @@ export function avgSpeedPart(f: Frame): string | null {
   const output = f.transcript.sessionTokens?.outputTokens ?? 0;
   const apiMs = f.stdin.cost?.total_api_duration_ms;
   if (!(output > 0) || typeof apiMs !== 'number' || !Number.isFinite(apiMs) || apiMs < MIN_API_DELTA_MS) return null;
-  return labeled(f, `${t('format.avgOut')}: ${(output / (apiMs / 1000)).toFixed(1)} ${t('format.tokPerSec')}`);
+  return speedLabel(`${t('format.avgOut')}: ${(output / (apiMs / 1000)).toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors);
 }
 
 export function authPart(f: Frame): string | null {
@@ -241,7 +242,7 @@ export function sessionTokensSummary(f: Frame, prefix: string): string | null {
   if (display?.showLastTurnTokens && turn && totalTokens(turn) > 0) {
     segments.push(`${t('label.lastTurn')} ${formatTokens(totalTokens(turn))}`);
   }
-  return segments.length > 0 ? segments.map((segment) => label(segment, f.config?.colors)).join(` ${label('│', f.config?.colors)} `) : null;
+  return segments.length > 0 ? segments.map((segment) => tokensLabel(segment, f.config?.colors)).join(` ${label('│', f.config?.colors)} `) : null;
 }
 
 // A task open this long lost its completion (a crashed or killed session), so it no longer counts.

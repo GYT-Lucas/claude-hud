@@ -101,6 +101,34 @@ export function label(text: string, colors?: Partial<HudColorOverrides>): string
   return withOverride(text, colors?.label, DIM);
 }
 
+// Segment colours: each falls back to the label colour, so one recolour still coheres.
+const segmentColor = (slot: HudColorValue | undefined, colors?: Partial<HudColorOverrides>): string =>
+  resolveAnsi(slot, resolveAnsi(colors?.label, DIM));
+
+export function costLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.cost, colors));
+}
+
+export function speedLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.speed, colors));
+}
+
+export function tokensLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.tokens, colors));
+}
+
+export function cacheHitRateLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.cacheHitRate, colors));
+}
+
+export function timeLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.time, colors));
+}
+
+export function environmentLabel(text: string, colors?: Partial<HudColorOverrides>): string {
+  return colorize(text, segmentColor(colors?.environment, colors));
+}
+
 export function custom(text: string, colors?: Partial<HudColorOverrides>): string {
   return withOverride(text, colors?.custom, CLAUDE_ORANGE);
 }

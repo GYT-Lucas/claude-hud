@@ -17,7 +17,7 @@ test('every locale defines every English message key', () => {
 
 test('t() follows the language, with zh and zh-TW as aliases', () => {
   assert.equal(t('label.approxRam'), 'Approx RAM');
-  for (const [language, expected] of [['zh', '内存'], ['zh-Hans', '内存'], ['zh-Hant', '記憶體'], ['zh-TW', '記憶體']]) {
+  for (const [language, expected] of [['zh', '▦内存'], ['zh-Hans', '▦内存'], ['zh-Hant', '記憶體'], ['zh-TW', '記憶體']]) {
     setLanguage(language);
     assert.equal(t('label.approxRam'), expected, language);
   }
