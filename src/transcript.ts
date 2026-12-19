@@ -52,6 +52,7 @@ interface Entry {
   isSidechain?: boolean;
   isMeta?: boolean;
   isCompactSummary?: boolean;
+  querySource?: unknown;
   advisorModel?: unknown;
   message?: { id?: unknown; model?: unknown; content?: Block[] | string; usage?: Usage };
   toolUseResult?: { resolvedModel?: unknown; isAsync?: unknown; status?: unknown; agentId?: unknown; taskId?: unknown };
@@ -170,6 +171,9 @@ class Parser {
   private turnIds = new Set<string>();
   private turnSettled: SessionTokenUsage = { ...ZERO_USAGE };
   private turnPending = false;
+  // The latest main-thread api-request's timestamp: when the response that follows
+  // it finished, the pair times that one response for the realtime speed read.
+  private mainRequestAt: Date | null = null;
   private data: TranscriptData = { ...emptyTranscript(), compactionCount: 0 };
 
   line(raw: string): void {
@@ -188,6 +192,12 @@ class Parser {
     const at = time && !Number.isNaN(time.getTime()) ? time : null;
     if (at && !this.data.sessionStart) this.data.sessionStart = at;
 
+    // The request record Claude Code logs just before a main-conversation call. Subagent
+    // and background calls carry another querySource, so they never take this timestamp.
+    if (entry.type === 'api-request' && at && typeof entry.querySource === 'string'
+      && entry.querySource.includes('main_thread')) {
+      this.mainRequestAt = at;
+    }
     if (entry.type === 'assistant') {
       this.assistant(entry, at);
     } else {
@@ -275,6 +285,19 @@ class Parser {
       this.lastIdlessUsage = undefined;
       const previous = this.usageById.get(id);
       this.usageById.set(id, previous ? maxUsage(previous, usage) : usage);
+      // The speed pairing: a response's first record starts it, and later records of the
+      // same id only advance the output — a stream lands over several records, and after
+      // it, replays that must not push the finish time any later. Sidechains never pair.
+      // A zero output is a gateway's per-content-block placeholder that still awaits its
+      // real usage on a later record of the same id.
+      if (entry.isSidechain !== true && at && this.mainRequestAt) {
+        const existing = this.data.lastResponse;
+        if (!previous) {
+          this.data.lastResponse = { id, outputTokens: usage.outputTokens, requestAt: this.mainRequestAt, finishedAt: at };
+        } else if (existing?.id === id && usage.outputTokens > existing.outputTokens) {
+          this.data.lastResponse = { id, outputTokens: usage.outputTokens, requestAt: existing.requestAt, finishedAt: at };
+        }
+      }
       if (model) this.modelById.set(id, model);
       this.turnIds.add(id);
       if (this.usageById.size > MESSAGE_IDS_MAX) {
@@ -497,6 +520,7 @@ class Parser {
       turnIds: [...this.turnIds],
       turnSettled: this.turnSettled,
       turnPending: this.turnPending,
+      mainRequestAt: this.mainRequestAt,
       data: this.data,
     };
   }
@@ -528,6 +552,8 @@ class Parser {
     parser.turnIds = new Set(s.turnIds);
     parser.turnSettled = s.turnSettled;
     parser.turnPending = s.turnPending;
+    // Absent from state saved before the speed pairing existed.
+    parser.mainRequestAt = s.mainRequestAt ? new Date(s.mainRequestAt) : null;
     parser.data = s.data;
     return parser;
   }
@@ -574,7 +600,7 @@ class Parser {
 }
 
 // The Date fields of ToolEntry, AgentEntry, and TranscriptData.
-const DATE_KEYS = new Set(['startTime', 'endTime', 'sessionStart', 'lastAssistantResponseAt']);
+const DATE_KEYS = new Set(['startTime', 'endTime', 'sessionStart', 'lastAssistantResponseAt', 'requestAt', 'finishedAt']);
 type SavedState = ReturnType<Parser['save']>;
 const reviveDates = (key: string, value: unknown): unknown =>
   DATE_KEYS.has(key) && typeof value === 'string' ? new Date(value) : value;

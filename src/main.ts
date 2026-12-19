@@ -30,7 +30,7 @@ function needsTranscript(config: HudConfig, stdin: StdinData): boolean {
   return d.showTools || d.showSkills || d.showMcp || d.showAgents || d.showTodos
     || d.showConfigCounts || d.showSessionTokens || d.showLastTurnTokens || d.showCompactions || d.showAdvisor
     || d.showSessionStartDate || d.showLastResponseAt || d.showEffortLevel || d.showAgentCount || d.showWorkflowCount
-    || d.showAvgSpeed || d.showRealCost
+    || d.showAvgSpeed || d.showRealCost || d.showSpeed
     || d.modelSource !== "stdin"
     || isContextUnreported(stdin);
 }
@@ -95,7 +95,7 @@ export async function renderStdin(stdin: StdinData, config: HudConfig, { ask, fi
       ? getCostTotals(stdin, { allowRoutedCost: display.showRoutedCost, sevenDayResetAt: usageData?.sevenDayResetAt ?? null,
         weeklyCostPeriod: display.weeklyCostPeriod }, { dataDir: () => dataDir, now: () => now })
       : null,
-    outputSpeed: display.showSpeed ? getOutputSpeed(stdin, dataDir) : null,
+    outputSpeed: display.showSpeed ? getOutputSpeed(transcript) : null,
     gitStatus,
     usageData,
     memoryUsage: "memory" in answers ? getMemoryUsage(readMemory(answers.memory as MemoryFacts)) : null,

@@ -197,6 +197,13 @@ export interface TranscriptData {
   // when a proxy (e.g. cc-switch) routes to a different model. Transcript
   // parsing sanitizes terminal controls and caps the retained value at 80 chars.
   lastAssistantModel?: string;
+  // The latest main-conversation response's timing, for the realtime speed read:
+  // its message id, output tokens (while the response streams, the largest seen so
+  // far), when the main-thread request was logged, and when its latest record
+  // landed. Both timestamps come from the transcript itself, so the speed is
+  // immune to background Haiku calls and retries. undefined until the first
+  // measured response.
+  lastResponse?: { id: string; outputTokens: number; requestAt: Date; finishedAt: Date };
 }
 
 export interface RenderContext {

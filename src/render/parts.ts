@@ -4,7 +4,6 @@ import { formatAuthSegment } from '../auth.ts';
 import { formatEffort } from '../effort.ts';
 import { formatUsd } from '../cost.ts';
 import { formatCny, realCost } from '../pricing.ts';
-import { MIN_API_DELTA_MS } from '../speed.ts';
 import { formatModelName, getProviderLabel, resolveModelName } from '../stdin.ts';
 import { t } from '../i18n/index.ts';
 import { formatTokens } from '../utils/format.ts';
@@ -188,6 +187,9 @@ export function speedPart(f: Frame): string | null {
   if (!f.config?.display?.showSpeed || f.outputSpeed === null) return null;
   return `${label(`${t('format.realtime')}:`, f.config?.colors)} ${speedLabel(`${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors)}`;
 }
+
+// Below this much API time a rate is mostly noise.
+const MIN_API_DELTA_MS = 500;
 
 /** `avg: 42.1 tok/s`: session output over total API time, so idle gaps don't dilute it. */
 export function avgSpeedPart(f: Frame): string | null {
