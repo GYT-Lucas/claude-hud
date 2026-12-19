@@ -31,6 +31,7 @@ export type MessageKey =
   | "format.in"
   | "format.cache"
   | "format.out"
+  | "format.avgOut"
   | "format.tok"
   | "format.tokPerSec"
   | "format.justNow"

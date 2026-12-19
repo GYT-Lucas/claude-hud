@@ -8,8 +8,8 @@ import type { LabelAlign } from './labels.ts';
 import { addedDirsLine, cacheHitRateLine, environmentLine, memoryLine, promptCacheLine, sessionTimeLine } from './lines.ts';
 import { orderParts } from './order.ts';
 import {
-  advisorPart, agentCountPart, authPart, compactionsPart, costPart, customLinePart, durationPart, extraPart, workflowCountPart, modelBadge,
-  projectParts, sessionNamePart, sessionTokensSummary, speedPart, versionPart, type Part,
+  advisorPart, agentCountPart, avgSpeedPart, authPart, compactionsPart, costPart, customLinePart, durationPart, extraPart, workflowCountPart,
+  modelBadge, projectParts, sessionNamePart, sessionTokensSummary, speedPart, versionPart, type Part,
 } from './parts.ts';
 import { usageParts } from './usage.ts';
 import { gitFilesLine } from './vcs.ts';
@@ -27,8 +27,10 @@ function projectLine(f: Frame): string | null {
   const add = (text: string | null, key: Part['key'] = null): void => {
     if (text) parts.push({ key, text });
   };
+  const placed = elementOrder(f);
   add(customLinePart(f, 'first'));
-  if (display?.showModel !== false) add(modelBadge(f), 'model');
+  // Model and speed keep their first-line slots until they're placed in elementOrder.
+  if (display?.showModel !== false && !placed.includes('model')) add(modelBadge(f), 'model');
   for (const part of projectParts(f, 'expanded')) add(part, 'project');
   add(advisorPart(f), 'advisor');
   add(sessionNamePart(f), 'sessionName');
@@ -38,8 +40,8 @@ function projectLine(f: Frame): string | null {
   add(workflowCountPart(f), 'workflowCount');
   add(durationPart(f), 'duration');
   // Until cost is placed in elementOrder, it stays on the first line.
-  if (!elementOrder(f).includes('cost')) add(costPart(f), 'cost');
-  add(speedPart(f), 'speed');
+  if (!placed.includes('cost')) add(costPart(f), 'cost');
+  if (!placed.includes('speed')) add(speedPart(f), 'speed');
   add(authPart(f), 'auth');
   add(customLinePart(f, 'last'));
   if (parts.length === 0) return null;
@@ -60,6 +62,9 @@ function elementLine(f: Frame, element: HudElement, align: LabelAlign = {}): str
     case 'sessionTokens': return sessionTokensSummary(f, t('label.tokens'));
     case 'cost': return costPart(f);
     case 'compactions': return compactionsPart(f);
+    case 'model': return f.config?.display?.showModel !== false ? modelBadge(f) : null;
+    case 'speed': return speedPart(f);
+    case 'avgSpeed': return avgSpeedPart(f);
     default: return activityLine(f, element);
   }
 }

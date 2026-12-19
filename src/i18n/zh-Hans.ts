@@ -35,6 +35,7 @@ export const zhHans: Messages = {
   "format.in": "输入",
   "format.cache": "缓存",
   "format.out": "输出",
+  "format.avgOut": "平均",
   "format.tok": "词元",
   "format.tokPerSec": "tok/s",
   "format.justNow": "刚刚",

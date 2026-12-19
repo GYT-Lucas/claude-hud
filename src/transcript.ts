@@ -160,6 +160,9 @@ class Parser {
   // Claude Code logs one API response several times, sometimes non-adjacently, so usage
   // is the per-field max per message id. Ids evicted to bound memory settle into `settled`.
   private usageById = new Map<string, SessionTokenUsage>();
+  // Each usage record's model, so settled totals can be priced per model (see modelUsage).
+  private modelById = new Map<string, string>();
+  private modelUsage = new Map<string, SessionTokenUsage>();
   private settled: SessionTokenUsage = { ...ZERO_USAGE };
   private lastIdlessUsage: string | undefined;
   // The latest turn's usage: its message ids, plus idless and evicted usage. A prompt only marks the
@@ -272,10 +275,13 @@ class Parser {
       this.lastIdlessUsage = undefined;
       const previous = this.usageById.get(id);
       this.usageById.set(id, previous ? maxUsage(previous, usage) : usage);
+      if (model) this.modelById.set(id, model);
       this.turnIds.add(id);
       if (this.usageById.size > MESSAGE_IDS_MAX) {
         const [oldestId, oldest] = this.usageById.entries().next().value as [string, SessionTokenUsage];
         this.usageById.delete(oldestId);
+        this.settleModel(this.modelById.get(oldestId), oldest);
+        this.modelById.delete(oldestId);
         addUsage(this.settled, oldest);
         if (this.turnIds.delete(oldestId)) addUsage(this.turnSettled, oldest);
       }
@@ -286,8 +292,17 @@ class Parser {
     if (fingerprint !== this.lastIdlessUsage) {
       addUsage(this.settled, usage);
       addUsage(this.turnSettled, usage);
+      this.settleModel(model, usage);
     }
     this.lastIdlessUsage = fingerprint;
+  }
+
+  /** Folds settled usage into its model's running total; records without a model stay unpriced. */
+  private settleModel(model: string | undefined, usage: SessionTokenUsage): void {
+    if (!model) return;
+    const total = this.modelUsage.get(model);
+    if (total) addUsage(total, usage);
+    else this.modelUsage.set(model, { ...usage });
   }
 
   private toolUse(block: Block, at: Date): void {
@@ -475,6 +490,8 @@ class Parser {
       openTaskIds: [...this.openTaskIds],
       pendingStops: [...this.pendingStops],
       usageById: [...this.usageById],
+      modelById: [...this.modelById],
+      modelUsage: [...this.modelUsage],
       settled: this.settled,
       lastIdlessUsage: this.lastIdlessUsage,
       turnIds: [...this.turnIds],
@@ -503,6 +520,9 @@ class Parser {
     parser.openTaskIds = new Map(s.openTaskIds ?? []);
     parser.pendingStops = new Map(s.pendingStops ?? []);
     parser.usageById = new Map(s.usageById);
+    // Absent from state saved before per-model pricing existed.
+    parser.modelById = new Map(s.modelById ?? []);
+    parser.modelUsage = new Map(s.modelUsage ?? []);
     parser.settled = s.settled;
     parser.lastIdlessUsage = s.lastIdlessUsage;
     parser.turnIds = new Set(s.turnIds);
@@ -522,6 +542,16 @@ class Parser {
     }
     const sessionTokens = { ...this.settled };
     for (const usage of this.usageById.values()) addUsage(sessionTokens, usage);
+    // Session totals per model: settled usage plus everything still awaiting a duplicate check.
+    const modelUsage: Record<string, SessionTokenUsage> = {};
+    for (const [model, usage] of this.modelUsage) modelUsage[model] = usage;
+    for (const [id, usage] of this.usageById) {
+      const model = this.modelById.get(id);
+      if (!model) continue;
+      const total = modelUsage[model];
+      if (total) addUsage(total, usage);
+      else modelUsage[model] = { ...usage };
+    }
     const lastTurnTokens = { ...this.turnSettled };
     for (const id of this.turnIds) {
       const usage = this.usageById.get(id);
@@ -537,6 +567,7 @@ class Parser {
       mcpErrors: [...this.mcpErrors],
       todos: this.todos,
       sessionTokens,
+      modelUsage,
       lastTurnTokens,
     };
   }

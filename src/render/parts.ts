@@ -3,6 +3,8 @@ import { DEFAULT_CONFIG } from '../config.ts';
 import { formatAuthSegment } from '../auth.ts';
 import { formatEffort } from '../effort.ts';
 import { formatUsd } from '../cost.ts';
+import { formatCny, realCost } from '../pricing.ts';
+import { MIN_API_DELTA_MS } from '../speed.ts';
 import { formatModelName, getProviderLabel, resolveModelName } from '../stdin.ts';
 import { t } from '../i18n/index.ts';
 import { formatTokens } from '../utils/format.ts';
@@ -168,8 +170,11 @@ export function extraPart(f: Frame): string | null {
 /** `Cost $1.23 | Today $4.56 | Week $12.00`, one dim span. */
 export function costPart(f: Frame): string | null {
   const display = f.config?.display;
-  const costUsd = display?.showCost === true ? sessionCostUsd(f) : null;
+  // The pricing table's CNY figure wins when it prices something; the list-price estimate is the fallback.
+  const real = display?.showRealCost === true ? realCost(f.transcript.modelUsage, f.config?.pricing) : null;
+  const costUsd = real === null && display?.showCost === true ? sessionCostUsd(f) : null;
   const parts = [
+    real !== null ? `${t('label.cost')} ${formatCny(real.cny, real.partial)}` : null,
     costUsd !== null ? `${t('label.cost')} ${formatUsd(costUsd)}` : null,
     display?.showDailyCost === true && f.costTotals ? `${t('label.today')} ${formatUsd(f.costTotals.todayUsd)}` : null,
     display?.showWeeklyCost === true && f.costTotals?.weekUsd != null ? `${t('label.week')} ${formatUsd(f.costTotals.weekUsd)}` : null,
@@ -180,6 +185,15 @@ export function costPart(f: Frame): string | null {
 export function speedPart(f: Frame): string | null {
   if (!f.config?.display?.showSpeed || f.outputSpeed === null) return null;
   return labeled(f, `${t('format.out')}: ${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`);
+}
+
+/** `avg: 42.1 tok/s`: session output over total API time, so idle gaps don't dilute it. */
+export function avgSpeedPart(f: Frame): string | null {
+  if (f.config?.display?.showAvgSpeed !== true) return null;
+  const output = f.transcript.sessionTokens?.outputTokens ?? 0;
+  const apiMs = f.stdin.cost?.total_api_duration_ms;
+  if (!(output > 0) || typeof apiMs !== 'number' || !Number.isFinite(apiMs) || apiMs < MIN_API_DELTA_MS) return null;
+  return labeled(f, `${t('format.avgOut')}: ${(output / (apiMs / 1000)).toFixed(1)} ${t('format.tokPerSec')}`);
 }
 
 export function authPart(f: Frame): string | null {

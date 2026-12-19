@@ -173,6 +173,8 @@ export interface TranscriptData {
   // last-response element.
   lastAssistantResponseAt?: Date;
   sessionTokens?: SessionTokenUsage;
+  // Session token totals per transcript model name, for display.showRealCost pricing.
+  modelUsage?: Record<string, SessionTokenUsage>;
   // Usage of the latest turn: every response since the last prompt.
   lastTurnTokens?: SessionTokenUsage;
   // Number of compact_boundary entries (manual /compact or auto compaction)

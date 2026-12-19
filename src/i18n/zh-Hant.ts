@@ -35,6 +35,7 @@ export const zhHant: Messages = {
   "format.in": "輸入",
   "format.cache": "快取",
   "format.out": "輸出",
+  "format.avgOut": "平均",
   "format.tok": "tok",
   "format.tokPerSec": "tok/s",
   "format.justNow": "剛剛",

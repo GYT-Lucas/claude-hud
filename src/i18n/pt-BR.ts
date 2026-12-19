@@ -35,6 +35,7 @@ export const ptBR: Messages = {
   "format.in": "entrada",
   "format.cache": "cache",
   "format.out": "saída",
+  "format.avgOut": "média",
   "format.tok": "tok",
   "format.tokPerSec": "tok/s",
   "format.justNow": "agora",

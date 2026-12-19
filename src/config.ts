@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { Paths } from './channel.ts';
 import { createDebug } from './debug.ts';
 import type { Language } from './i18n/types.ts';
+import { normalizePricing, type PricingTable } from './pricing.ts';
 import { MAX_TERMINAL_WIDTH } from './utils/terminal.ts';
 import { sanitizeDisplayText } from './utils/sanitize.ts';
 import { truncateString } from './utils/truncate.ts';
@@ -48,6 +49,9 @@ const ELEMENTS = [
   'sessionTokens',
   'cost',
   'compactions',
+  'model',
+  'speed',
+  'avgSpeed',
 ] as const;
 
 // Orderable segments of the first line, shared by the expanded and compact layouts.
@@ -105,7 +109,9 @@ export interface HudColorOverrides {
 
 // sessionTokens, cost and compactions are left out so they keep their built-in place (the tokens
 // summary's and the compactions count's last lines, cost on the first line) until they're placed.
-const PLACED_ON_REQUEST: readonly HudElement[] = ['sessionTokens', 'cost', 'compactions'];
+// `model` and `speed` keep their first-line slots until placed; `avgSpeed` only ever renders as an
+// element, and stays hidden until both placed and switched on.
+const PLACED_ON_REQUEST: readonly HudElement[] = ['sessionTokens', 'cost', 'compactions', 'model', 'speed', 'avgSpeed'];
 export const DEFAULT_ELEMENT_ORDER: HudElement[] = ELEMENTS.filter(element => !PLACED_ON_REQUEST.includes(element));
 export const DEFAULT_MERGE_GROUPS: HudElement[][] = [['context', 'usage']];
 // Empty keeps each renderer's native order until the user moves a segment.
@@ -120,6 +126,8 @@ export interface HudConfig {
   forceMaxWidth: boolean;
   elementOrder: HudElement[];
   projectLineOrder: FirstLineSegment[];
+  /** Model prices in RMB per 1M tokens, used by `display.showRealCost`. */
+  pricing: PricingTable;
   gitStatus: {
     enabled: boolean;
     showDirty: boolean;
@@ -154,6 +162,10 @@ export interface HudConfig {
     weeklyCostPeriod: WeeklyCostPeriod;
     showDuration: boolean;
     showSpeed: boolean;
+    // Average output tokens per second of API time across the session; place `avgSpeed` in elementOrder.
+    showAvgSpeed: boolean;
+    // Price the session in CNY from the `pricing` table instead of Claude Code's list-price estimate.
+    showRealCost: boolean;
     showTokenBreakdown: boolean;
     showUsage: boolean;
     usageValue: UsageValueMode;
@@ -234,6 +246,7 @@ export const DEFAULT_CONFIG: HudConfig = {
   forceMaxWidth: false,
   elementOrder: [...DEFAULT_ELEMENT_ORDER],
   projectLineOrder: [...DEFAULT_PROJECT_LINE_ORDER],
+  pricing: {},
   gitStatus: {
     enabled: true,
     showDirty: true,
@@ -266,6 +279,8 @@ export const DEFAULT_CONFIG: HudConfig = {
     weeklyCostPeriod: 'quota',
     showDuration: false,
     showSpeed: false,
+    showAvgSpeed: false,
+    showRealCost: false,
     showTokenBreakdown: true,
     showUsage: true,
     usageValue: 'percent',
@@ -429,7 +444,14 @@ const usagePath = rule('an absolute path (a leading ~ and ${VAR} are expanded)',
 const boolean = rule('true | false', (value, fallback) => (typeof value === 'boolean' ? value : fallback));
 
 // Booleans need no rule here: a default of type boolean gets `boolean`.
+const pricingRule = rule(
+  'a table of model prices in RMB per 1M tokens, e.g. {"glm-5.3-flash":{"input":0.8,"output":2.8,"cacheRead":0.16}}',
+  normalizePricing,
+  true,
+);
+
 const RULES: Record<string, Rule> = {
+  'pricing': pricingRule,
   'language': oneOf(LANGUAGES),
   'lineLayout': oneOf(LINE_LAYOUTS),
   'pathLevels': oneOf(PATH_LEVELS),

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { StdinData } from './types.ts';
 
 // Below this much API time a rate is mostly noise (#481).
-const MIN_API_DELTA_MS = 500;
+export const MIN_API_DELTA_MS = 500;
 
 interface SpeedState {
   apiDurationMs: number;
