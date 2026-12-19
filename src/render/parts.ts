@@ -173,19 +173,20 @@ export function costPart(f: Frame): string | null {
   // The pricing table's CNY figure wins when it prices something; the list-price estimate is the fallback.
   const real = display?.showRealCost === true ? realCost(f.transcript.modelUsage, f.config?.pricing) : null;
   const costUsd = real === null && display?.showCost === true ? sessionCostUsd(f) : null;
+  const colors = f.config?.colors;
   const parts = [
-    real !== null ? `${t('label.cost')} ${formatCny(real.cny, real.partial)}` : null,
-    costUsd !== null ? `${t('label.cost')} ${formatUsd(costUsd)}` : null,
-    display?.showDailyCost === true && f.costTotals ? `${t('label.today')} ${formatUsd(f.costTotals.todayUsd)}` : null,
-    display?.showWeeklyCost === true && f.costTotals?.weekUsd != null ? `${t('label.week')} ${formatUsd(f.costTotals.weekUsd)}` : null,
+    real !== null ? `${label(t('label.cost'), colors)} ${costLabel(formatCny(real.cny, real.partial), colors)}` : null,
+    costUsd !== null ? `${label(t('label.cost'), colors)} ${costLabel(formatUsd(costUsd), colors)}` : null,
+    display?.showDailyCost === true && f.costTotals ? `${label(t('label.today'), colors)} ${costLabel(formatUsd(f.costTotals.todayUsd), colors)}` : null,
+    display?.showWeeklyCost === true && f.costTotals?.weekUsd != null ? `${label(t('label.week'), colors)} ${costLabel(formatUsd(f.costTotals.weekUsd), colors)}` : null,
   ].filter(Boolean);
   const text = parts.join(' | ');
-  return text ? costLabel(text, f.config?.colors) : null;
+  return text || null;
 }
 
 export function speedPart(f: Frame): string | null {
   if (!f.config?.display?.showSpeed || f.outputSpeed === null) return null;
-  return speedLabel(`${t('format.out')}: ${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors);
+  return `${label(`${t('format.realtime')}:`, f.config?.colors)} ${speedLabel(`${f.outputSpeed.toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors)}`;
 }
 
 /** `avg: 42.1 tok/s`: session output over total API time, so idle gaps don't dilute it. */
@@ -194,7 +195,7 @@ export function avgSpeedPart(f: Frame): string | null {
   const output = f.transcript.sessionTokens?.outputTokens ?? 0;
   const apiMs = f.stdin.cost?.total_api_duration_ms;
   if (!(output > 0) || typeof apiMs !== 'number' || !Number.isFinite(apiMs) || apiMs < MIN_API_DELTA_MS) return null;
-  return speedLabel(`${t('format.avgOut')}: ${(output / (apiMs / 1000)).toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors);
+  return `${label(`${t('format.avgOut')}:`, f.config?.colors)} ${speedLabel(`${(output / (apiMs / 1000)).toFixed(1)} ${t('format.tokPerSec')}`, f.config?.colors)}`;
 }
 
 export function authPart(f: Frame): string | null {
@@ -236,13 +237,13 @@ export function sessionTokensSummary(f: Frame, prefix: string): string | null {
     const parts = [`${t('format.in')}: ${formatTokens(tokens.inputTokens)}`, `${t('format.out')}: ${formatTokens(tokens.outputTokens)}`];
     const cache = tokens.cacheCreationTokens + tokens.cacheReadTokens;
     if (cache > 0) parts.push(`${t('format.cache')}: ${formatTokens(cache)}`);
-    segments.push(`${prefix} ${formatTokens(totalTokens(tokens))} (${parts.join(', ')})`);
+    segments.push(`${label(prefix, f.config?.colors)} ${tokensLabel(`${formatTokens(totalTokens(tokens))} (${parts.join(', ')})`, f.config?.colors)}`);
   }
   const turn = f.transcript.lastTurnTokens;
   if (display?.showLastTurnTokens && turn && totalTokens(turn) > 0) {
-    segments.push(`${t('label.lastTurn')} ${formatTokens(totalTokens(turn))}`);
+    segments.push(`${label(t('label.lastTurn'), f.config?.colors)} ${tokensLabel(formatTokens(totalTokens(turn)), f.config?.colors)}`);
   }
-  return segments.length > 0 ? segments.map((segment) => tokensLabel(segment, f.config?.colors)).join(` ${label('│', f.config?.colors)} `) : null;
+  return segments.length > 0 ? segments.join(` ${label('│', f.config?.colors)} `) : null;
 }
 
 // A task open this long lost its completion (a crashed or killed session), so it no longer counts.

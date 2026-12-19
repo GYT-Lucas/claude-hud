@@ -36,6 +36,7 @@ export const en: Messages = {
   "format.cache": "cache",
   "format.out": "out",
   "format.avgOut": "avg",
+  "format.realtime": "live",
   "format.tok": "tok",
   "format.tokPerSec": "tok/s",
   "format.justNow": "just now",

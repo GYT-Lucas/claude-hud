@@ -61,7 +61,7 @@ export function promptCacheLine(f: Frame): string | null {
 export function cacheHitRateLine(f: Frame): string | null {
   const ratio = f.stdin.prompt_cache?.hit_ratio;
   if (f.config?.display?.showCacheHitRate !== true || typeof ratio !== 'number' || !Number.isFinite(ratio)) return null;
-  return cacheHitRateLabel(`${t('label.cacheHitRate')} ${Math.min(100, Math.max(0, ratio * 100)).toFixed(1)}%`, f.config?.colors);
+  return `${label(t('label.cacheHitRate'), f.config?.colors)} ${cacheHitRateLabel(`${Math.min(100, Math.max(0, ratio * 100)).toFixed(1)}%`, f.config?.colors)}`;
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -74,11 +74,11 @@ export function sessionTimeLine(f: Frame): string | null {
   const start = f.transcript.sessionStart;
   if (display?.showSessionStartDate === true && start) {
     const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())} ${pad(start.getHours())}:${pad(start.getMinutes())}`;
-    parts.push(timeLabel(`${t('label.sessionStarted')}: ${date}`, colors));
+    parts.push(`${label(`${t('label.sessionStarted')}:`, colors)} ${timeLabel(date, colors)}`);
   }
   const lastReply = f.transcript.lastAssistantResponseAt;
   if (display?.showLastResponseAt === true && lastReply) {
-    parts.push(timeLabel(`${t('label.lastReply')}: ${formatAgo(f.now - lastReply.getTime())}`, colors));
+    parts.push(`${label(`${t('label.lastReply')}:`, colors)} ${timeLabel(formatAgo(f.now - lastReply.getTime()), colors)}`);
   }
   return parts.length > 0 ? parts.join(` ${label('│', colors)} `) : null;
 }
